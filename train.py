@@ -13,7 +13,9 @@ import zipfile
 import subprocess
 import requests
 
-from config import DATA_DIR, MODEL_DIR, MOVIELENS_RATINGS, TMDB_MOVIES
+from config import (
+    DATA_DIR, MODEL_BUNDLE_FILENAME, MODEL_DIR, MOVIELENS_RATINGS, TMDB_MOVIES
+)
 
 
 MOVIELENS_URL = "https://files.grouplens.org/datasets/movielens/ml-1m.zip"
@@ -167,6 +169,7 @@ def main():
     # Step 4: Summary
     print("\n[4/4] Setup complete!")
     print(f"\nModel files saved to: {MODEL_DIR}/")
+    print(f"Single-file bundle: {MODEL_DIR}/{MODEL_BUNDLE_FILENAME}")
     print("To start the web application, run:")
     print("  python app.py")
     print(f"\nThen open http://localhost:5000 in your browser.")

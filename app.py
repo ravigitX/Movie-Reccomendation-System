@@ -7,12 +7,13 @@ Includes user authentication, watch history, and language filtering.
 import os
 from functools import wraps
 from flask import Flask, request, jsonify, render_template, session
-import joblib
 
 from config import (
-    MODEL_DIR, FLASK_HOST, FLASK_PORT, FLASK_SECRET_KEY, TOP_K,
+    MODEL_BUNDLE_FILENAME, MODEL_DIR, FLASK_DEBUG, FLASK_HOST, FLASK_PORT,
+    FLASK_SECRET_KEY, TOP_K,
     RATING_SCALE_MAX, MIN_LANGUAGE_COUNT
 )
+from model_training import load_models
 from recommendation_engine import RecommendationEngine
 from user_manager import (
     register_user, authenticate_user,
@@ -45,12 +46,16 @@ def load_engine():
     global engine
 
     print("Loading model artifacts...")
-    tmdb_df     = joblib.load(os.path.join(MODEL_DIR, "tmdb_dataset.pkl"))
-    tmdb_latent = joblib.load(os.path.join(MODEL_DIR, "tmdb_latent.pkl"))
-    mlb         = joblib.load(os.path.join(MODEL_DIR, "mlb.pkl"))
-    ridge       = joblib.load(os.path.join(MODEL_DIR, "ridge_model.pkl"))
-    user_factors = joblib.load(os.path.join(MODEL_DIR, "user_factors.pkl"))
-    movie_factors = joblib.load(os.path.join(MODEL_DIR, "movie_factors.pkl"))
+    bundle_path = os.path.join(MODEL_DIR, MODEL_BUNDLE_FILENAME)
+    if os.path.exists(bundle_path):
+        print(f"Using model bundle: {bundle_path}")
+    artifacts = load_models(MODEL_DIR)
+    tmdb_df = artifacts["tmdb_dataset"]
+    tmdb_latent = artifacts["tmdb_latent"]
+    mlb = artifacts["mlb"]
+    ridge = artifacts["ridge_model"]
+    user_factors = artifacts["user_factors"]
+    movie_factors = artifacts["movie_factors"]
 
     engine = RecommendationEngine(
         tmdb_df=tmdb_df,
@@ -61,6 +66,18 @@ def load_engine():
         movie_factors=movie_factors,
     )
     print(f"Engine loaded. TMDB catalog: {len(tmdb_df)} movies")
+
+
+def ensure_engine_loaded():
+    """Load the recommendation engine once for both dev and WSGI servers."""
+    global engine
+    if engine is None:
+        load_engine()
+
+
+@app.before_request
+def initialize_app_state():
+    ensure_engine_loaded()
 
 
 def login_required(f):
@@ -355,5 +372,4 @@ def stats():
 
 
 if __name__ == "__main__":
-    load_engine()
-    app.run(host=FLASK_HOST, port=FLASK_PORT, debug=True)
+    app.run(host=FLASK_HOST, port=FLASK_PORT, debug=FLASK_DEBUG)

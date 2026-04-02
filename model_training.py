@@ -13,7 +13,7 @@ from sklearn.preprocessing import MultiLabelBinarizer
 from sklearn.linear_model import Ridge
 import joblib
 
-from config import LATENT_DIM, RIDGE_ALPHA, MODEL_DIR
+from config import LATENT_DIM, RIDGE_ALPHA, MODEL_BUNDLE_FILENAME, MODEL_DIR
 from data_preprocessing import (
     load_movielens_ratings, load_movielens_movies,
     load_tmdb_dataset, build_movielens_genre_lists
@@ -125,7 +125,7 @@ def project_tmdb_to_latent(tmdb_df, mlb, ridge):
 
 def save_models(user_factors, movie_factors, tmdb_latent, mlb, ridge,
                 movie_id_map, user_id_map, tmdb_df, model_dir=MODEL_DIR):
-    """Save all trained model artifacts."""
+    """Save all trained model artifacts, including a single-file bundle."""
     os.makedirs(model_dir, exist_ok=True)
 
     artifacts = {
@@ -144,9 +144,27 @@ def save_models(user_factors, movie_factors, tmdb_latent, mlb, ridge,
         joblib.dump(obj, path)
         print(f"  Saved: {path}")
 
+    bundle = {
+        "user_factors": user_factors,
+        "movie_factors": movie_factors,
+        "tmdb_latent": tmdb_latent,
+        "mlb": mlb,
+        "ridge_model": ridge,
+        "movie_id_map": movie_id_map,
+        "user_id_map": user_id_map,
+        "tmdb_dataset": tmdb_df,
+    }
+    bundle_path = os.path.join(model_dir, MODEL_BUNDLE_FILENAME)
+    joblib.dump(bundle, bundle_path)
+    print(f"  Saved bundle: {bundle_path}")
+
 
 def load_models(model_dir=MODEL_DIR):
-    """Load all trained model artifacts."""
+    """Load all trained model artifacts from the bundle when available."""
+    bundle_path = os.path.join(model_dir, MODEL_BUNDLE_FILENAME)
+    if os.path.exists(bundle_path):
+        return joblib.load(bundle_path)
+
     artifacts = {}
     files = [
         "user_factors.pkl", "movie_factors.pkl", "tmdb_latent.pkl",

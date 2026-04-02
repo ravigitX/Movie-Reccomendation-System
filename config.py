@@ -1,6 +1,9 @@
 # Configuration
-DATA_DIR  = "data"
-MODEL_DIR = "models"
+import os
+
+DATA_DIR  = os.getenv("DATA_DIR", "data")
+MODEL_DIR = os.getenv("MODEL_DIR", "models")
+MODEL_BUNDLE_FILENAME = os.getenv("MODEL_BUNDLE_FILENAME", "recommender_bundle.joblib")
 
 # MovieLens files
 MOVIELENS_RATINGS = f"{DATA_DIR}/ml-1m/ratings.dat"
@@ -44,6 +47,10 @@ MIN_LANGUAGE_COUNT = 5
 MIN_GENRE_COUNT = 1
 
 # Flask
-FLASK_HOST       = "0.0.0.0"
-FLASK_PORT       = 5000
-FLASK_SECRET_KEY = "change-this-to-a-random-secret-in-production"
+FLASK_HOST = os.getenv("FLASK_HOST", "0.0.0.0")
+FLASK_PORT = int(os.getenv("PORT", os.getenv("FLASK_PORT", "5000")))
+FLASK_DEBUG = os.getenv("FLASK_DEBUG", "0").lower() in {"1", "true", "yes"}
+FLASK_SECRET_KEY = os.getenv(
+    "FLASK_SECRET_KEY",
+    "change-this-to-a-random-secret-in-production",
+)
