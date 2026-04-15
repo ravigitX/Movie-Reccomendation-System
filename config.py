@@ -4,6 +4,7 @@ import os
 DATA_DIR  = os.getenv("DATA_DIR", "data")
 MODEL_DIR = os.getenv("MODEL_DIR", "models")
 MODEL_BUNDLE_FILENAME = os.getenv("MODEL_BUNDLE_FILENAME", "recommender_bundle.joblib")
+EVALUATION_DIR = os.getenv("EVALUATION_DIR", "evaluation_outputs")
 
 # MovieLens files
 MOVIELENS_RATINGS = f"{DATA_DIR}/ml-1m/ratings.dat"

@@ -314,7 +314,8 @@ class RecommendationEngine:
 
     def recommend(self, selected_movies, top_k=TOP_K,
                   alpha=None, beta=None, gamma=None, delta=None,
-                  watch_history=None, language_filter=None, genre_filters=None):
+                  watch_history=None, language_filter=None, genre_filters=None,
+                  candidate_indices=None, apply_temporal_filter=True):
         """
         Generate hybrid recommendations with dynamic weight adjustment.
 
@@ -325,6 +326,9 @@ class RecommendationEngine:
             watch_history   : user's watch history list (from user_manager)
             language_filter : ISO 639-1 code (e.g. "en") or None / "all" for no filter
             genre_filters   : optional list of genre names to match
+            candidate_indices : optional iterable restricting recommendations to
+                                a subset of TMDB row indices
+            apply_temporal_filter : whether to enforce the recency-based year filter
 
         Returns: (DataFrame, weight_info_dict)
         """
@@ -381,8 +385,9 @@ class RecommendationEngine:
         )
 
         # Temporal filter
-        temporal_mask, _ = self.apply_temporal_filter(all_movies)
-        final_scores[~temporal_mask] = -np.inf
+        if apply_temporal_filter:
+            temporal_mask, _ = self.apply_temporal_filter(all_movies)
+            final_scores[~temporal_mask] = -np.inf
 
         # Language filter (NEW)
         if language_filter and language_filter.lower() not in ("all", ""):
@@ -401,6 +406,15 @@ class RecommendationEngine:
                 )
             )
             final_scores[~genre_mask.values] = -np.inf
+
+        if candidate_indices is not None:
+            candidate_mask = np.zeros(len(final_scores), dtype=bool)
+            valid_candidate_indices = [
+                int(idx) for idx in candidate_indices
+                if 0 <= int(idx) < len(final_scores)
+            ]
+            candidate_mask[valid_candidate_indices] = True
+            final_scores[~candidate_mask] = -np.inf
 
         # Exclude already-watched / selected movies
         exclude = {m["index"] for m in selected_movies} | history_indices

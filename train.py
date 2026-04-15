@@ -14,7 +14,7 @@ import subprocess
 import requests
 
 from config import (
-    DATA_DIR, MODEL_BUNDLE_FILENAME, MODEL_DIR, MOVIELENS_RATINGS, TMDB_MOVIES
+    DATA_DIR, EVALUATION_DIR, MODEL_BUNDLE_FILENAME, MODEL_DIR, MOVIELENS_RATINGS, TMDB_MOVIES
 )
 
 
@@ -162,66 +162,38 @@ def main():
     from model_training import run_training_pipeline
     artifacts = run_training_pipeline()
 
-    # Step 3: Quick evaluation
-    print("\n[3/4] Running quick evaluation...")
+    # Step 3: Offline evaluation
+    print("\n[3/4] Running offline evaluation...")
     run_quick_evaluation(artifacts)
 
     # Step 4: Summary
     print("\n[4/4] Setup complete!")
     print(f"\nModel files saved to: {MODEL_DIR}/")
     print(f"Single-file bundle: {MODEL_DIR}/{MODEL_BUNDLE_FILENAME}")
+    print(f"Evaluation outputs saved to: {EVALUATION_DIR}/")
     print("To start the web application, run:")
     print("  python app.py")
     print(f"\nThen open http://localhost:5000 in your browser.")
 
 
 def run_quick_evaluation(artifacts):
-    """Run a quick evaluation by simulating user selections."""
-    from recommendation_engine import RecommendationEngine
-    from evaluation import precision_at_k, recall_at_k, ndcg_at_k
+    """Run offline evaluation and save graphs/metrics to disk."""
+    from evaluation import print_evaluation_results, run_offline_evaluation
 
-    tmdb_df = artifacts["tmdb_df"]
-    tmdb_latent = artifacts["tmdb_latent"]
-    mlb = artifacts["mlb"]
-    ridge = artifacts["ridge"]
-
-    engine = RecommendationEngine(
-        tmdb_df=tmdb_df,
-        tmdb_latent=tmdb_latent,
-        mlb=mlb,
-        ridge=ridge,
+    results = run_offline_evaluation(
+        artifacts=artifacts,
+        output_dir=EVALUATION_DIR,
+        k_values=(5, 10, 20),
+        positive_rating=4,
+        min_history=5,
+        holdout_size=2,
+        max_users=250,
     )
+    print_evaluation_results(results)
 
-    # Simulate: pick some popular Sci-Fi movies and check recommendations
-    test_queries = ["interstellar", "inception", "the matrix"]
-    selected = []
-
-    for query in test_queries:
-        results = engine.search_movies(query, limit=1)
-        if results:
-            selected.append(results[0])
-            print(f"  Selected: {results[0]['title']} ({results[0]['release_year']})")
-
-    if len(selected) >= 2:
-        recs, _ = engine.recommend(selected, top_k=10)
-        print(f"\n  Top 10 recommendations:")
-        for _, row in recs.iterrows():
-            genres = row["genres"] if isinstance(row["genres"], str) else ", ".join(row["genres"])
-            print(f"    {row['rank']}. {row['title']} ({row['release_year']}) "
-                  f"[{genres}] Score: {row['score']}")
-
-        # Basic sanity metrics (using selected movies as pseudo-relevant)
-        rec_indices = list(range(len(recs)))
-        relevant = set(range(min(3, len(recs))))
-        p = precision_at_k(rec_indices, relevant, k=10)
-        r = recall_at_k(rec_indices, relevant, k=10)
-        n = ndcg_at_k(rec_indices, relevant, k=10)
-        print(f"\n  Sanity check metrics (K=10):")
-        print(f"    Precision@10: {p:.4f}")
-        print(f"    Recall@10:    {r:.4f}")
-        print(f"    NDCG@10:      {n:.4f}")
-    else:
-        print("  Could not find enough test movies for evaluation.")
+    print("  Saved evaluation artifacts:")
+    for label, path in results["artifact_paths"].items():
+        print(f"    {label}: {path}")
 
 
 if __name__ == "__main__":

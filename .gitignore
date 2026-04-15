@@ -12,3 +12,6 @@ data/users/*.json
 
 # Single-file bundle is convenient locally, but too large for a normal GitHub repo
 models/*.joblib
+
+# Generated evaluation reports and charts
+evaluation_outputs/
